@@ -175,13 +175,15 @@ export async function me(): Promise<UserInfo> {
 }
 
 export async function detect(uri: string): Promise<DetectionRecord> {
-  const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+  const url: string = baseUrl + '/api/detect';
+  const authorization: string = 'Bearer ' + token;
+  const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
   let bodyU8: Uint8Array;
   try {
-    const stat = fileIo.statSync(file.fd);
+    const stat: fileIo.Stat = await fileIo.stat(file.fd);
     const size: number = stat.size;
-    const buf = new ArrayBuffer(size);
-    fileIo.readSync(file.fd, buf);
+    const buf: ArrayBuffer = new ArrayBuffer(size);
+    await fileIo.read(file.fd, buf);
 
     const boundary: string = '----LuanBoundary' + Date.now().toString();
     const enc = new util.TextEncoder();
@@ -200,7 +202,7 @@ export async function detect(uri: string): Promise<DetectionRecord> {
     const req = http.createHttp();
     const header: Record<string, string> = {
       'Content-Type': 'multipart/form-data; boundary=' + boundary,
-      'Authorization': 'Bearer ' + token
+      'Authorization': authorization
     };
     const opt: http.HttpRequestOptions = {
       method: http.RequestMethod.POST,
@@ -210,7 +212,7 @@ export async function detect(uri: string): Promise<DetectionRecord> {
       readTimeout: 60000
     };
     try {
-      const resp = await req.request(baseUrl + '/api/detect', opt);
+      const resp = await req.request(url, opt);
       const text: string = resp.result as string;
       if (resp.responseCode !== 200) {
         throw new Error('检测失败 HTTP ' + resp.responseCode + '：' + text);
@@ -220,7 +222,7 @@ export async function detect(uri: string): Promise<DetectionRecord> {
       req.destroy();
     }
   } finally {
-    fileIo.closeSync(file);
+    await fileIo.close(file);
   }
 }
 
